@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QRコード作成ツール</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      background: #f0f4f8;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: white;
+      text-align: center;
+      padding: 28px 16px 22px;
+    }
+    header h1 { font-size: 1.8rem; font-weight: bold; letter-spacing: 0.05em; }
+    header p  { margin-top: 6px; opacity: 0.85; font-size: 0.95rem; }
+
+    main {
+      max-width: 560px;
+      width: 100%;
+      margin: 32px auto;
+      padding: 0 16px;
+      flex: 1;
+    }
+
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 28px 24px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 6px;
+    }
+
+    input[type="text"], textarea {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid #d1d5db;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-family: inherit;
+      transition: border-color 0.2s;
+      resize: vertical;
+    }
+    input[type="text"]:focus, textarea:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+    }
+
+    .row { display: flex; gap: 16px; margin-top: 16px; flex-wrap: wrap; }
+
+    .field { flex: 1; min-width: 140px; }
+
+    .color-row { display: flex; gap: 16px; margin-top: 16px; flex-wrap: wrap; }
+    .color-field { flex: 1; min-width: 120px; }
+    .color-field input[type="color"] {
+      width: 100%;
+      height: 44px;
+      border: 1.5px solid #d1d5db;
+      border-radius: 10px;
+      padding: 2px 4px;
+      cursor: pointer;
+      background: white;
+    }
+
+    select {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1.5px solid #d1d5db;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      background: white;
+      cursor: pointer;
+    }
+    select:focus { outline: none; border-color: #2563eb; }
+
+    .btn-generate {
+      width: 100%;
+      margin-top: 20px;
+      padding: 14px;
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 1.05rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      letter-spacing: 0.04em;
+    }
+    .btn-generate:hover  { background: #1d4ed8; }
+    .btn-generate:active { transform: scale(0.98); }
+
+    .result { display: none; }
+    .result.show { display: block; }
+
+    #qrcode-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 16px 0 8px;
+    }
+    #qrcode canvas, #qrcode img {
+      border-radius: 8px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.10);
+    }
+
+    .btn-download {
+      display: block;
+      width: 100%;
+      margin-top: 16px;
+      padding: 13px;
+      background: #059669;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      text-align: center;
+      transition: background 0.2s;
+      letter-spacing: 0.04em;
+    }
+    .btn-download:hover { background: #047857; }
+
+    .hint {
+      font-size: 0.82rem;
+      color: #6b7280;
+      text-align: center;
+      margin-top: 10px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 20px;
+      font-size: 0.82rem;
+      color: #9ca3af;
+    }
+
+    @media (max-width: 480px) {
+      header h1 { font-size: 1.4rem; }
+      .card { padding: 20px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📱 QRコード作成ツール</h1>
+  <p>URLやテキストを入力するだけで、すぐにQRコードが作れます</p>
+</header>
+
+<main>
+  <div class="card">
+    <label for="text-input">URLまたはテキストを入力</label>
+    <textarea id="text-input" rows="3" placeholder="例: https://example.com　または　こんにちは！"></textarea>
+
+    <div class="row">
+      <div class="field">
+        <label for="size-select">サイズ</label>
+        <select id="size-select">
+          <option value="128">小（128px）</option>
+          <option value="200" selected>中（200px）</option>
+          <option value="300">大（300px）</option>
+          <option value="400">特大（400px）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="ec-select">エラー訂正</label>
+        <select id="ec-select">
+          <option value="L">低（汚れに弱い）</option>
+          <option value="M" selected>中（おすすめ）</option>
+          <option value="Q">高</option>
+          <option value="H">最高（ロゴ入り向け）</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="color-row">
+      <div class="color-field">
+        <label for="fg-color">QRコードの色</label>
+        <input type="color" id="fg-color" value="#000000">
+      </div>
+      <div class="color-field">
+        <label for="bg-color">背景の色</label>
+        <input type="color" id="bg-color" value="#ffffff">
+      </div>
+    </div>
+
+    <button class="btn-generate" onclick="generate()">QRコードを作成する</button>
+  </div>
+
+  <div class="card result" id="result-card">
+    <div id="qrcode-wrap">
+      <div id="qrcode"></div>
+    </div>
+    <button class="btn-download" onclick="download()">⬇️ 画像をダウンロード</button>
+    <p class="hint">右クリック →「画像を保存」でも保存できます</p>
+  </div>
+</main>
+
+<footer>
+  QRコード作成ツール — 入力した内容はサーバーに送信されません
+</footer>
+
+<script>
+  let qrInstance = null;
+
+  function generate() {
+    const text = document.getElementById('text-input').value.trim();
+    if (!text) {
+      alert('URLまたはテキストを入力してください。');
+      return;
+    }
+
+    const size   = parseInt(document.getElementById('size-select').value);
+    const ec     = document.getElementById('ec-select').value;
+    const fgColor = document.getElementById('fg-color').value;
+    const bgColor = document.getElementById('bg-color').value;
+
+    const wrap = document.getElementById('qrcode');
+    wrap.innerHTML = '';
+
+    qrInstance = new QRCode(wrap, {
+      text: text,
+      width: size,
+      height: size,
+      colorDark: fgColor,
+      colorLight: bgColor,
+      correctLevel: QRCode.CorrectLevel[ec],
+    });
+
+    document.getElementById('result-card').classList.add('show');
+    document.getElementById('result-card').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function download() {
+    const canvas = document.querySelector('#qrcode canvas');
+    const img    = document.querySelector('#qrcode img');
+
+    if (canvas) {
+      const link = document.createElement('a');
+      link.download = 'qrcode.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    } else if (img) {
+      const link = document.createElement('a');
+      link.download = 'qrcode.png';
+      link.href = img.src;
+      link.click();
+    }
+  }
+
+  document.getElementById('text-input').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && e.ctrlKey) generate();
+  });
+</script>
+
+</body>
+</html>
