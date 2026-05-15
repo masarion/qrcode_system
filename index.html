@@ -139,7 +139,26 @@
     .logo-size-row { margin-top: 10px; }
     .logo-size-row label { margin-bottom: 4px; }
     .logo-size-row input[type="range"] { width: 100%; cursor: pointer; }
-    .logo-size-label { font-size: 0.82rem; color: #6b7280; text-align: right; margin-top: 2px; }
+    .logo-size-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 4px;
+    }
+    .logo-size-label { font-size: 0.82rem; color: #6b7280; }
+
+    /* ロゴサイズ上限メッセージ */
+    .logo-limit-msg {
+      display: none;
+      margin-top: 8px;
+      padding: 10px 14px;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      color: #92400e;
+    }
+    .logo-limit-msg.show { display: block; }
 
     .btn-generate {
       width: 100%;
@@ -239,7 +258,7 @@
           読み取りやすさ
           <span class="label-sub">汚れや傷への強さ</span>
         </label>
-        <select id="ec-select">
+        <select id="ec-select" onchange="onEcChange()">
           <option value="L">低め（シンプルなQR向け）</option>
           <option value="M" selected>標準（おすすめ）</option>
           <option value="Q">高め</option>
@@ -281,9 +300,16 @@
 
       <div class="logo-size-row" id="logo-size-row" style="display:none;">
         <label>ロゴの大きさ</label>
-        <input type="range" id="logo-size" min="10" max="35" value="22"
-               oninput="document.getElementById('logo-size-val').textContent = this.value + '%'">
-        <div class="logo-size-label" id="logo-size-val">22%</div>
+        <input type="range" id="logo-size" min="10" max="30" value="22"
+               oninput="onLogoSizeInput(this)">
+        <div class="logo-size-footer">
+          <span class="logo-size-label" id="logo-size-val">22%</span>
+          <span class="logo-size-label" id="logo-size-max-label">上限: 30%</span>
+        </div>
+        <div class="logo-limit-msg" id="logo-limit-msg">
+          ⚠️ これ以上大きくするとQRコードが読み取れなくなる可能性があります。<br>
+          もっと大きくしたい場合は「読み取りやすさ」を<strong>「最高」</strong>に変更してください。
+        </div>
       </div>
     </div>
 
@@ -306,6 +332,41 @@
 <script>
   let logoDataUrl = null;
 
+  // エラー訂正レベルごとのロゴ最大占有率（%）
+  const EC_MAX_LOGO = { L: 7, M: 15, Q: 25, H: 30 };
+
+  function getMaxLogo() {
+    const ec = document.getElementById('ec-select').value;
+    return EC_MAX_LOGO[ec];
+  }
+
+  function onLogoSizeInput(slider) {
+    const max = getMaxLogo();
+    const val = parseInt(slider.value);
+    document.getElementById('logo-size-val').textContent = val + '%';
+    // 上限を超えたらクランプしてメッセージ表示
+    if (val >= max) {
+      slider.value = max;
+      document.getElementById('logo-size-val').textContent = max + '%';
+      document.getElementById('logo-limit-msg').classList.add('show');
+    } else {
+      document.getElementById('logo-limit-msg').classList.remove('show');
+    }
+  }
+
+  function onEcChange() {
+    const max = getMaxLogo();
+    const slider = document.getElementById('logo-size');
+    slider.max = max;
+    document.getElementById('logo-size-max-label').textContent = '上限: ' + max + '%';
+    // 現在値が新しい上限を超えていたら下げる
+    if (parseInt(slider.value) > max) {
+      slider.value = max;
+      document.getElementById('logo-size-val').textContent = max + '%';
+    }
+    document.getElementById('logo-limit-msg').classList.remove('show');
+  }
+
   function onLogoChange(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -318,11 +379,9 @@
       document.getElementById('logo-size-row').style.display = 'block';
       document.getElementById('upload-area').classList.add('has-logo');
 
-      // ロゴ入り向けに読み取りやすさを自動で「最高」に変更
-      const ec = document.getElementById('ec-select');
-      if (ec.value !== 'H') {
-        ec.value = 'H';
-      }
+      // ロゴ選択時は自動で「最高」に変更してスライダー上限も更新
+      document.getElementById('ec-select').value = 'H';
+      onEcChange();
     };
     reader.readAsDataURL(file);
   }
@@ -334,6 +393,7 @@
     document.getElementById('logo-size-row').style.display = 'none';
     document.getElementById('upload-area').classList.remove('has-logo');
     document.getElementById('logo-thumb').src = '';
+    document.getElementById('logo-limit-msg').classList.remove('show');
   }
 
   // ドラッグ＆ドロップ対応
@@ -364,7 +424,6 @@
     const fgColor = document.getElementById('fg-color').value;
     const bgColor = document.getElementById('bg-color').value;
 
-    // 一時描画用コンテナ
     const tempDiv = document.createElement('div');
     tempDiv.style.display = 'none';
     document.body.appendChild(tempDiv);
@@ -394,7 +453,6 @@
         const y = (size - logoSize) / 2;
         const logoImg = new Image();
         logoImg.onload = function() {
-          // 白い背景を丸く描いてロゴを貼る
           const pad = logoSize * 0.08;
           ctx.save();
           ctx.beginPath();
