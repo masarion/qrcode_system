@@ -424,14 +424,18 @@
     const fgColor = document.getElementById('fg-color').value;
     const bgColor = document.getElementById('bg-color').value;
 
+    // 内部は3倍サイズで生成して画質を高める
+    const SCALE   = 3;
+    const hiSize  = size * SCALE;
+
     const tempDiv = document.createElement('div');
     tempDiv.style.display = 'none';
     document.body.appendChild(tempDiv);
 
     new QRCode(tempDiv, {
       text: text,
-      width: size,
-      height: size,
+      width: hiSize,
+      height: hiSize,
       colorDark: fgColor,
       colorLight: bgColor,
       correctLevel: QRCode.CorrectLevel[ec],
@@ -439,33 +443,51 @@
 
     setTimeout(() => {
       const qrCanvas = tempDiv.querySelector('canvas');
-      const finalCanvas = document.getElementById('final-canvas');
-      finalCanvas.width  = size;
-      finalCanvas.height = size;
-      const ctx = finalCanvas.getContext('2d');
-      ctx.drawImage(qrCanvas, 0, 0);
+
+      // 高解像度キャンバスに描画
+      const hiCanvas = document.createElement('canvas');
+      hiCanvas.width  = hiSize;
+      hiCanvas.height = hiSize;
+      const hiCtx = hiCanvas.getContext('2d');
+      hiCtx.imageSmoothingEnabled  = true;
+      hiCtx.imageSmoothingQuality  = 'high';
+      hiCtx.drawImage(qrCanvas, 0, 0);
       document.body.removeChild(tempDiv);
+
+      const finalize = () => {
+        // 表示用キャンバスへ縮小して転写
+        const finalCanvas = document.getElementById('final-canvas');
+        finalCanvas.width  = size;
+        finalCanvas.height = size;
+        const ctx = finalCanvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(hiCanvas, 0, 0, size, size);
+        showResult();
+      };
 
       if (logoDataUrl) {
         const logoRatio = parseInt(document.getElementById('logo-size').value) / 100;
-        const logoSize  = size * logoRatio;
-        const x = (size - logoSize) / 2;
-        const y = (size - logoSize) / 2;
+        const logoSize  = hiSize * logoRatio;
+        const x = (hiSize - logoSize) / 2;
+        const y = (hiSize - logoSize) / 2;
         const logoImg = new Image();
         logoImg.onload = function() {
           const pad = logoSize * 0.08;
-          ctx.save();
-          ctx.beginPath();
-          ctx.roundRect(x - pad, y - pad, logoSize + pad*2, logoSize + pad*2, 8);
-          ctx.fillStyle = '#ffffff';
-          ctx.fill();
-          ctx.restore();
-          ctx.drawImage(logoImg, x, y, logoSize, logoSize);
-          showResult();
+          hiCtx.save();
+          hiCtx.beginPath();
+          hiCtx.roundRect(x - pad, y - pad, logoSize + pad * 2, logoSize + pad * 2, 8 * SCALE);
+          hiCtx.fillStyle = '#ffffff';
+          hiCtx.fill();
+          hiCtx.restore();
+          hiCtx.imageSmoothingEnabled = true;
+          hiCtx.imageSmoothingQuality = 'high';
+          hiCtx.drawImage(logoImg, x, y, logoSize, logoSize);
+          finalize();
         };
         logoImg.src = logoDataUrl;
       } else {
-        showResult();
+        finalize();
       }
     }, 100);
   }
